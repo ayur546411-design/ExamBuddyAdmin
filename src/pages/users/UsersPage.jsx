@@ -25,12 +25,12 @@ export default function UsersPage(){
       {!loading && users.length===0 && <p>No users available.</p>}
       {!loading && users.length>0 && (
         <table className="table">
-          <thead><tr><th>Name</th><th>Email</th><th>Role</th><th>Joined</th></tr></thead>
+          <thead><tr><th>Name</th><th>Mobile</th><th>Role</th><th>Joined</th></tr></thead>
           <tbody>
             {users.map(user=> (
               <tr key={user.id}>
                 <td>{user.name || user.username}</td>
-                <td>{user.email}</td>
+                <td>{user.mobile_number || user.email || "—"}</td>
                 <td>{user.role || user.access_level}</td>
                 <td>{user.created_at}</td>
               </tr>

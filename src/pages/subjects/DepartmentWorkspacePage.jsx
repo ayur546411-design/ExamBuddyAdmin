@@ -1,6 +1,15 @@
 import React, { useEffect, useMemo, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import api from '../../api/client'
+import Icon from '../../components/Icon'
+import { timeAgo } from '../../utils/format'
+
+function toRoman(value){
+  const map = [[10, 'X'], [9, 'IX'], [5, 'V'], [4, 'IV'], [1, 'I']]
+  let rest = value, out = ''
+  for (const [n, r] of map) while (rest >= n) { out += r; rest -= n }
+  return out
+}
 
 export default function DepartmentWorkspacePage(){
   const { departmentId } = useParams()
@@ -12,7 +21,7 @@ export default function DepartmentWorkspacePage(){
   const [editing, setEditing] = useState(false)
   const [saving, setSaving] = useState(false)
   const [editForm, setEditForm] = useState({ name: '', code: '', description: '', duration_years: '', total_semesters: '' })
-  const [selectedSubjectId, setSelectedSubjectId] = useState('')
+  const [selectedSubjectId, setSelectedSubjectId] = useState(null)
   const [selectedSubjectIds, setSelectedSubjectIds] = useState([])
   const [subject, setSubject] = useState(null)
   const [syllabusDocument, setSyllabusDocument] = useState(null)
@@ -35,6 +44,14 @@ export default function DepartmentWorkspacePage(){
   const [aiBulkText, setAiBulkText] = useState('')
   const [aiBulkFile, setAiBulkFile] = useState(null)
   const [aiBulkLoading, setAiBulkLoading] = useState(false)
+  const [search, setSearch] = useState('')
+  const [showAll, setShowAll] = useState(false)
+  const [bulkOpen, setBulkOpen] = useState(false)
+  const [selectMode, setSelectMode] = useState(false)
+  const [menuFor, setMenuFor] = useState('')
+  const [detailsOpen, setDetailsOpen] = useState(false)
+  const [collapsedUnits, setCollapsedUnits] = useState({})
+  const [lastSavedAt, setLastSavedAt] = useState(null)
 
   function normalizeTopicEntry(topic, fallbackIndex = 1){
     if (typeof topic === 'string') return { name: topic.trim() || `Topic ${fallbackIndex}`, subtopics: [] }
@@ -135,8 +152,9 @@ export default function DepartmentWorkspacePage(){
   const units = Array.isArray(syllabus.Units) ? syllabus.Units : []
 
   useEffect(() => {
-    if (!selectedSubjectId && allSubjects.length) setSelectedSubjectId(allSubjects[0].id)
-    if (selectedSubjectId && !allSubjects.some((item) => item.id === selectedSubjectId)) setSelectedSubjectId(allSubjects[0]?.id || '')
+    // null means "not chosen yet": open the first subject. '' means the admin collapsed it.
+    if (selectedSubjectId === null && allSubjects.length) setSelectedSubjectId((selectedSemester?.subjects[0] || allSubjects[0]).id)
+    if (selectedSubjectId && !allSubjects.some((item) => item.id === selectedSubjectId)) setSelectedSubjectId('')
   }, [allSubjects, selectedSubjectId])
 
   useEffect(() => {
@@ -272,12 +290,13 @@ export default function DepartmentWorkspacePage(){
         setSyllabusDocument(createdDocument.data)
       }
       setSuccess('All changes saved. Updates are now visible in the student app.')
+      setLastSavedAt(new Date())
     } catch (err) {
       setError(err?.response?.data?.detail || err?.message || 'Failed to save subject changes.')
     } finally { setEditorSaving(false) }
   }
-  async function openCopy(){
-    const sourceIds = selectedSubjectIds.length ? selectedSubjectIds : subject?.id ? [subject.id] : []
+  async function openCopy(ids){
+    const sourceIds = Array.isArray(ids) && ids.length ? ids : selectedSubjectIds.length ? selectedSubjectIds : subject?.id ? [subject.id] : []
     if (!sourceIds.length) return
     setSelectedSubjectIds(sourceIds)
     setCopyOpen(true)
@@ -392,47 +411,145 @@ export default function DepartmentWorkspacePage(){
       setDepartment((current) => ({ ...current, ...response.data })); setEditing(false)
     } catch (err) { setError(err?.response?.data?.detail || 'Failed to update department.') } finally { setSaving(false) }
   }
-  return <div className="page department-workspace-page">
-    <div className="workspace-breadcrumb"><Link className="text-link" to="/subjects">Departments</Link><span>›</span><span>{departmentName}</span><span>›</span><strong>Content Workspace</strong></div>
-    <div className="workspace-topbar"><div><span className="eyebrow">{department?.school?.name || 'School'}</span><h1>{departmentName}</h1><div className="workspace-meta"><span>Department workspace</span><span>{semesters.length} Semesters</span><span>{subjectCount} Subjects</span></div></div><div className="pill-box"><button className="btn" type="button" onClick={() => setEditing(true)} disabled={!department}>Edit department</button><span className="pill accent">Published structure</span></div></div>
+  const topicCount = (unit) => (unit?.Topics || unit?.topics || []).length
+  const topicLabel = (topic) => typeof topic === 'string' ? topic : topic?.Topic || topic?.name || ''
+  const query = search.trim().toLowerCase()
+  const semesterSubjects = selectedSemester?.subjects || []
+  const filteredSubjects = query
+    ? semesterSubjects.filter((item) => `${item.name} ${item.code || ''}`.toLowerCase().includes(query) || (item.id === selectedSubjectId && units.some((unit) => `${unit['Unit Name'] || unit.name || ''} ${(unit.Topics || unit.topics || []).map(topicLabel).join(' ')}`.toLowerCase().includes(query))))
+    : semesterSubjects
+  const visibleSubjects = showAll ? filteredSubjects : filteredSubjects.slice(0, 6)
+  const hiddenCount = filteredSubjects.length - visibleSubjects.length
+  const statusChip = (status) => status === 'published' || status === 'active' ? 'green' : status === 'incomplete' ? 'amber' : 'gray'
+  const statusLabel = (status) => ({ active: 'Active', published: 'Published', draft: 'Draft', incomplete: 'Incomplete' })[status] || 'Draft'
+  const toggleUnit = (index) => setCollapsedUnits((current) => ({ ...current, [index]: !current[index] }))
+  const selectSemester = (semester) => { setOpen(Object.fromEntries(semesters.map((item) => [item.id, item.id === semester.id]))); setShowAll(false); setSearch(''); setCollapsedUnits({}); setSelectedSubjectId(semester.subjects[0]?.id || '') }
+  const expandSubject = (id) => { setSelectedSubjectId((current) => current === id ? '' : id); setCollapsedUnits({}); setMenuFor(''); setDetailsOpen(false) }
+
+  return <div className="page content-workspace">
+    <div className="cw-breadcrumb"><Link to="/subjects"><Icon name="arrowLeft" size={15} /> Back to Departments</Link><span>/</span><span>{departmentName}</span></div>
+    <header className="cw-header">
+      <div>
+        <div className="cw-title"><h1>Content Workspace</h1>{department?.academic_year && <span className="chip">{department.academic_year}</span>}</div>
+        <p>Manage semesters, subjects, and curriculum maps for the current session.</p>
+      </div>
+      <div className="cw-dept">
+        <button className="cw-dept-name" type="button" onClick={() => setEditing(true)} disabled={!department} title="Edit department">{departmentName} <Icon name="edit" size={14} /></button>
+        <span>{semesters.length} semesters · {subjectCount} subjects</span>
+      </div>
+    </header>
+    <div className="cw-banner"><Icon name="info" size={16} /><span>Changes to subjects and semester mapping will reflect immediately on the student app.</span><span className="cw-live">Live sync enabled</span></div>
     {error && <div className="error">{error}</div>}
     {success && <div className="success">{success}</div>}
     {editing && <form className="card department-edit-form" onSubmit={saveDepartment}><div className="form-grid"><label>Department name<input value={editForm.name} onChange={(event) => setEditForm({ ...editForm, name: event.target.value })} required /></label><label>Department code<input value={editForm.code} onChange={(event) => setEditForm({ ...editForm, code: event.target.value.toUpperCase() })} required /></label><label>Duration (years)<input type="number" min="1" value={editForm.duration_years} onChange={(event) => setEditForm({ ...editForm, duration_years: event.target.value })} /></label><label>Total semesters<input type="number" min="1" value={editForm.total_semesters} onChange={(event) => setEditForm({ ...editForm, total_semesters: event.target.value })} /></label></div><label className="full-width-field">Description<textarea rows="4" value={editForm.description} onChange={(event) => setEditForm({ ...editForm, description: event.target.value })} /></label><div className="modal-actions"><button className="btn" type="button" onClick={() => setEditing(false)}>Cancel</button><button className="btn primary" disabled={saving}>{saving ? 'Saving...' : 'Save department'}</button></div></form>}
-    <div className="academic-shell">
-      <section className="academic-card copy-selection-panel">
-        <div className="panel-heading"><strong>Copy subjects to another department</strong><span>{selectedSubjectIds.length} selected</span></div>
-        <div className="copy-selection-grid">
-          {allSubjects.map((item) => (
-            <label key={item.id}>
-              <input
-                type="checkbox"
-                checked={selectedSubjectIds.includes(item.id)}
-                onChange={(event) => setSelectedSubjectIds((current) => event.target.checked
-                  ? [...new Set([...current, item.id])]
-                  : current.filter((id) => id !== item.id))}
-              />
-              {item.name}
-            </label>
+
+    <div className="cw-grid">
+      <aside className="cw-card cw-semesters">
+        <div className="cw-card-head"><h2>Semesters</h2><span className="chip">{semesters.length} total</span></div>
+        <nav className="cw-semester-list">
+          {semesters.map((semester) => (
+            <div className={`cw-semester ${selectedSemester?.id === semester.id ? 'active' : ''}`} key={semester.id}>
+              <button type="button" onClick={() => selectSemester(semester)}><Icon name="layers" size={17} /><span>Semester {semester.semester_number}</span><small>{semester.subjects.length} {semester.subjects.length === 1 ? 'subject' : 'subjects'}</small></button>
+              <button className="cw-semester-delete" type="button" title={`Delete Semester ${semester.semester_number}`} onClick={() => deleteSemester(semester)}><Icon name="trash" size={14} /></button>
+            </div>
           ))}
+          {!semesters.length && <div className="empty-state">No semesters yet.</div>}
+        </nav>
+        <div className="cw-side-actions">
+          <button className="btn primary" type="button" onClick={() => { const semesterNumber = window.prompt('Enter semester number'); if (semesterNumber) addSemester(semesterNumber) }} disabled={!department}><Icon name="plus" size={16} /> Add Semester</button>
+          <button className="btn btn-outline" type="button" onClick={() => setAddSubjectOpen(true)} disabled={!selectedSemester}><Icon name="plus" size={16} /> Add Subject</button>
+          <button className="btn cw-ai" type="button" onClick={() => setAiExtractorOpen(true)} disabled={!subject}><Icon name="cpu" size={16} /> AI Syllabus Extractor</button>
         </div>
-        <button className="btn primary" type="button" onClick={openCopy} disabled={!selectedSubjectIds.length}>
-          Copy selected subjects
-        </button>
-      </section>
-      <aside className="academic-sidebar">
-        <div className="academic-card department-summary"><div className="department-mark">{departmentName.charAt(0)}</div><div><strong>Department of {departmentName}</strong><small>{department?.code || 'Department code'}</small></div><div className="summary-stats"><span><b>{semesters.length}</b> Semesters</span><span><b>{subjectCount}</b> Subjects</span></div></div>
-        <div className="academic-card semester-navigation"><div className="panel-heading"><strong>Semesters</strong><span>{semesters.length}</span></div>{semesters.map((semester) => <div className="semester-nav-row" key={semester.id}><button className={`semester-nav-item ${selectedSemester?.id === semester.id ? 'active' : ''}`} type="button" onClick={() => setOpen(Object.fromEntries(semesters.map((item) => [item.id, item.id === semester.id])))}><span>Semester {semester.semester_number}</span><small>{semester.subjects.length} Subjects ›</small></button><button className="semester-delete-button" type="button" title={`Delete Semester ${semester.semester_number}`} onClick={() => deleteSemester(semester)}>×</button></div>)}</div>
-        <button className="btn primary workspace-add-semester" type="button" onClick={() => { const semesterNumber = window.prompt('Enter semester number'); if (semesterNumber) addSemester(semesterNumber) }} disabled={!department}>+ Add Semester</button>
-        <button className="btn workspace-add-semester" type="button" onClick={() => setAddSubjectOpen(true)} disabled={!selectedSemester}>+ Add Subject</button>
-        <button className="btn workspace-add-semester" type="button" onClick={() => setAiExtractorOpen(true)} disabled={!selectedSemester}>AI Syllabus Extractor</button>
-        <button className="btn workspace-add-semester" type="button" onClick={() => setAiBulkOpen(true)} disabled={!selectedSemester}>AI Bulk Subject Creator</button>
-        <button className="btn workspace-add-semester" type="button" onClick={(event) => { event.stopPropagation(); openCopy() }} disabled={!selectedSubjectIds.length && !subject}>Copy Selected Subjects</button>
-        <button className="btn workspace-add-semester" type="button" onClick={shiftSelectedSubject} disabled={!subject}>Shift Subject</button>
-        <button className="btn danger workspace-add-semester" type="button" onClick={deleteSelectedSubject} disabled={!subject}>Delete Subject</button>
-        <label className="workspace-status-field">Syllabus status<select value={syllabusStatus} onChange={(event) => setSyllabusStatus(event.target.value)} disabled={!syllabusDocument}><option value="draft">Draft</option><option value="active">Active (visible in app)</option><option value="published">Published</option><option value="incomplete">Incomplete</option></select></label>
       </aside>
-      <main className="academic-main academic-card"><div className="content-header"><div><span className="eyebrow">Semester {selectedSemester?.semester_number || '...'}</span><h2>Subjects</h2><p>Select a subject to edit its complete content below.</p></div><div className="pill-box"><button className="btn" type="button" onClick={() => openCopy()} disabled={!subject}>Copy Subject</button><button className="btn primary" type="button" onClick={saveEditor} disabled={editorSaving}>{editorSaving ? 'Saving...' : 'Save Changes'}</button></div></div><div className="subject-directory">{selectedSemester?.subjects.map((item) => <button className={`subject-directory-row ${selectedSubjectId === item.id ? 'selected' : ''}`} type="button" onClick={() => setSelectedSubjectId(item.id)} key={item.id}><span className="subject-directory-icon">⠿</span><span><strong>{item.name}</strong><small>{item.code || 'No code'}</small></span><span className="subject-directory-arrow">›</span></button>)}{!selectedSemester?.subjects.length && <div className="empty-state">No subjects in this semester.</div>}</div>{subject && <section className="subject-editor-inline"><div className="subject-editor-heading"><div><h2>{subject.name}</h2><div className="workspace-meta"><span>{subject.code}</span><span>{subject.subject_type || 'Theory'}</span><span>{units.length} Units</span><span>{units.reduce((total, unit) => total + (unit.Topics || unit.topics || []).length, 0)} Topics</span></div></div><span className="pill success-pill">Active</span></div><div className="inline-subject-form"><label>Subject name<input value={subjectForm.name} onChange={(event) => setSubjectForm({ ...subjectForm, name: event.target.value })} /></label><label>Code<input value={subjectForm.code} onChange={(event) => setSubjectForm({ ...subjectForm, code: event.target.value })} /></label><label>Credits<input type="number" min="0" value={subjectForm.credits} onChange={(event) => setSubjectForm({ ...subjectForm, credits: event.target.value })} /></label></div><nav className="inline-editor-tabs">{['Overview', 'Syllabus / Units', 'PYQs', 'Notes', 'Videos', 'Preview'].map((tab) => <button type="button" className={editorTab === tab ? 'active' : ''} onClick={() => setEditorTab(tab)} key={tab}>{tab}</button>)}</nav>{editorTab === 'Syllabus / Units' && <div className="syllabus-editor"><div className="syllabus-actions"><strong>Syllabus / Content</strong><div><button className="btn" type="button" onClick={addUnit}>+ Add Unit</button><button className="btn" type="button" onClick={() => units.length && moveUnit(units.length - 1, -1)}>Reorder Units</button></div></div>{units.map((unit, unitIndex) => <article className="inline-unit" key={unitIndex}><div className="inline-unit-heading"><span className="unit-number">{unitIndex + 1}</span><input value={unit['Unit Name'] || unit.name || ''} onChange={(event) => updateUnit(unitIndex, { 'Unit Name': event.target.value })} /><button className="text-button" type="button" onClick={() => moveUnit(unitIndex, -1)}>↑</button><button className="text-button" type="button" onClick={() => moveUnit(unitIndex, 1)}>↓</button><button className="text-button danger" type="button" onClick={() => deleteUnit(unitIndex)}>Delete</button></div><div className="inline-topics">{(unit.Topics || unit.topics || []).map((topic, topicIndex) => <div className="inline-topic" key={topicIndex}><span>⠿</span><input value={typeof topic === 'string' ? topic : topic?.Topic || topic?.name || ''} onChange={(event) => updateTopic(unitIndex, topicIndex, event.target.value)} /><button className="text-button danger" type="button" onClick={() => deleteTopic(unitIndex, topicIndex)}>×</button></div>)}<button className="text-button add-topic" type="button" onClick={() => addTopic(unitIndex)}>+ Add Topic</button></div></article>)}{!units.length && <div className="empty-state">No units yet. Add a unit to start building this syllabus.</div>}</div>}{editorTab === 'Overview' && <label className="inline-description">Description<textarea rows="5" value={subjectForm.description} onChange={(event) => setSubjectForm({ ...subjectForm, description: event.target.value })} /></label>}{['PYQs', 'Notes', 'Videos'].includes(editorTab) && <div className="editor-placeholder">{editorTab} connected to this subject. Add or upload content from the Documents tools.</div>}{editorTab === 'Preview' && <div className="preview-wrap"><div className="phone-preview"><div className="phone-status">9:41 <span>ExamBuddy</span></div><h2>{subject.name}</h2><p>{subject.code} · Credits: {subjectForm.credits}</p>{units.map((unit, index) => <div className="phone-unit" key={index}><strong>Unit {index + 1}: {unit['Unit Name'] || unit.name}</strong>{(unit.Topics || unit.topics || []).slice(0, 3).map((topic, topicIndex) => <div key={topicIndex}>• {typeof topic === 'string' ? topic : topic?.Topic || topic?.name}</div>)}</div>)}</div></div>}</section>}</main>
-      <aside className="academic-preview academic-card"><div className="panel-heading"><strong>Department preview</strong><span className="pill accent">Mobile</span></div><div className="phone-preview compact-phone"><div className="phone-status">9:41 <span>ExamBuddy</span></div><div className="phone-header"><strong>{departmentName}</strong></div><h2>Semester {selectedSemester?.semester_number || 1}</h2><p>{selectedSemester?.subjects.length || 0} subjects available</p>{selectedSemester?.subjects.slice(0, 4).map((subject) => <div className="phone-unit" key={subject.id}><strong>{subject.name}</strong><div>{subject.code || 'Subject content'}</div></div>)}<footer>Live app structure</footer></div></aside>
+
+      <main className="cw-main">
+        <div className="cw-main-head">
+          <div><div className="cw-title sm"><h2>Semester {selectedSemester?.semester_number || '—'}</h2><span className="chip">{semesterSubjects.length} subjects</span></div><p>Organize subjects and manage syllabus content.</p></div>
+          <div className="cw-actions"><button className="btn btn-outline" type="button" onClick={() => openCopy()} disabled={!subject && !selectedSubjectIds.length}><Icon name="file" size={16} /> Copy Subject</button><button className="btn primary" type="button" onClick={saveEditor} disabled={editorSaving || !subject}><Icon name="check" size={16} /> {editorSaving ? 'Saving...' : 'Save Changes'}</button></div>
+        </div>
+        <div className="cw-toolbar">
+          <label className="cw-search"><Icon name="search" size={16} /><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search subjects, codes, or syllabus lists..." /></label>
+          <div className="cw-bulk">
+            <button className="btn btn-outline" type="button" onClick={() => setBulkOpen((value) => !value)}><Icon name="chevronDown" size={16} /> Bulk Actions</button>
+            {bulkOpen && <div className="cw-menu" onMouseLeave={() => setBulkOpen(false)}>
+              <button type="button" onClick={() => { setSelectMode((value) => !value); setBulkOpen(false) }}>{selectMode ? 'Stop selecting subjects' : 'Select subjects'}</button>
+              <button type="button" disabled={!selectedSubjectIds.length} onClick={() => { setBulkOpen(false); openCopy() }}>Copy selected ({selectedSubjectIds.length})</button>
+              <button type="button" disabled={!selectedSemester} onClick={() => { setBulkOpen(false); setAiBulkOpen(true) }}>AI Bulk Subject Creator</button>
+            </div>}
+          </div>
+        </div>
+        <div className="cw-list-meta"><span>Showing {visibleSubjects.length} of {filteredSubjects.length} subjects</span>{selectMode && <span>{selectedSubjectIds.length} selected</span>}</div>
+
+        <div className="cw-subjects">
+          {visibleSubjects.map((item) => {
+            const expanded = item.id === selectedSubjectId
+            const current = expanded && subject?.id === item.id ? subject : item
+            return <article className={`cw-subject ${expanded ? 'expanded' : ''}`} key={item.id}>
+              <div className="cw-subject-head" onClick={() => expandSubject(item.id)}>
+                {selectMode
+                  ? <input type="checkbox" checked={selectedSubjectIds.includes(item.id)} onClick={(event) => event.stopPropagation()} onChange={(event) => setSelectedSubjectIds((ids) => event.target.checked ? [...new Set([...ids, item.id])] : ids.filter((id) => id !== item.id))} />
+                  : <span className="cw-grip">⠿</span>}
+                <div className="cw-subject-title">
+                  <strong>{current.name}</strong>
+                  <div className="cw-subject-meta"><span>{current.code || 'No code'}</span><span>{Number(current.credits) || 0} {Number(current.credits) === 1 ? 'Credit' : 'Credits'}</span><span>{(current.subject_type || 'theory').replace(/^./, (c) => c.toUpperCase())}</span><span className={`chip dot ${current.is_active === false ? 'gray' : 'green'}`}>{current.is_active === false ? 'Inactive' : 'Active'}</span></div>
+                </div>
+                <div className="cw-subject-tools" onClick={(event) => event.stopPropagation()}>
+                  {expanded && <Link className="btn btn-outline sm" to={`/subjects/editor/${item.id}`}>Unit Content</Link>}
+                  <button className="cw-icon-btn" type="button" onClick={() => expandSubject(item.id)} aria-label={expanded ? 'Collapse' : 'Expand'}><Icon name="chevronDown" size={16} className={expanded ? 'flip' : ''} /></button>
+                  <div className="cw-more">
+                    <button className="cw-icon-btn" type="button" onClick={() => { if (!expanded) expandSubject(item.id); setMenuFor(menuFor === item.id ? '' : item.id) }} aria-label="More actions">⋯</button>
+                    {menuFor === item.id && expanded && <div className="cw-menu right" onMouseLeave={() => setMenuFor('')}>
+                      <button type="button" onClick={() => { setDetailsOpen(true); setMenuFor('') }}>Edit details</button>
+                      <button type="button" onClick={() => { setMenuFor(''); openCopy([item.id]) }}>Copy to another department</button>
+                      <button type="button" onClick={() => { setMenuFor(''); shiftSelectedSubject() }}>Move to another semester</button>
+                      <button type="button" className="danger" onClick={() => { setMenuFor(''); deleteSelectedSubject() }}>Delete subject</button>
+                    </div>}
+                  </div>
+                </div>
+              </div>
+
+              {expanded && subject?.id !== item.id && <div className="cw-subject-body"><div className="empty-state">Loading syllabus...</div></div>}
+              {expanded && subject?.id === item.id && <div className="cw-subject-body">
+                {detailsOpen && <div className="cw-details"><label>Subject name<input value={subjectForm.name} onChange={(event) => setSubjectForm({ ...subjectForm, name: event.target.value })} /></label><label>Code<input value={subjectForm.code} onChange={(event) => setSubjectForm({ ...subjectForm, code: event.target.value })} /></label><label>Credits<input type="number" min="0" value={subjectForm.credits} onChange={(event) => setSubjectForm({ ...subjectForm, credits: event.target.value })} /></label><label className="wide">Description<textarea rows="3" value={subjectForm.description} onChange={(event) => setSubjectForm({ ...subjectForm, description: event.target.value })} /></label></div>}
+                <div className="cw-outline-head"><span>Syllabus outline</span><div><label className="cw-status">Status<select value={syllabusStatus} onChange={(event) => setSyllabusStatus(event.target.value)}><option value="draft">Draft</option><option value="active">Active (visible in app)</option><option value="published">Published</option><option value="incomplete">Incomplete</option></select></label><span>{units.length} {units.length === 1 ? 'unit' : 'units'}</span></div></div>
+                {units.map((unit, unitIndex) => {
+                  const collapsed = collapsedUnits[unitIndex] ?? unitIndex > 0
+                  return <div className={`cw-unit ${collapsed ? '' : 'open'}`} key={unitIndex}>
+                    <div className="cw-unit-head">
+                      <button className="cw-icon-btn" type="button" onClick={() => toggleUnit(unitIndex)}><Icon name={collapsed ? 'chevronRight' : 'chevronDown'} size={15} /></button>
+                      <span className="cw-unit-index">Unit {toRoman(unitIndex + 1)} ·</span>
+                      <input value={unit['Unit Name'] || unit.name || ''} onChange={(event) => updateUnit(unitIndex, { 'Unit Name': event.target.value })} aria-label={`Unit ${unitIndex + 1} name`} />
+                      <span className="cw-unit-count">{topicCount(unit)} {topicCount(unit) === 1 ? 'topic' : 'topics'}</span>
+                      <div className="cw-unit-tools"><button className="cw-icon-btn" type="button" title="Move up" onClick={() => moveUnit(unitIndex, -1)} disabled={unitIndex === 0}>↑</button><button className="cw-icon-btn" type="button" title="Move down" onClick={() => moveUnit(unitIndex, 1)} disabled={unitIndex === units.length - 1}>↓</button><button className="cw-icon-btn danger" type="button" title="Delete unit" onClick={() => { if (window.confirm(`Delete Unit ${unitIndex + 1}?`)) deleteUnit(unitIndex) }}><Icon name="trash" size={14} /></button></div>
+                    </div>
+                    {!collapsed && <ul className="cw-topics">
+                      {(unit.Topics || unit.topics || []).map((topic, topicIndex) => <li key={topicIndex}><input value={topicLabel(topic)} onChange={(event) => updateTopic(unitIndex, topicIndex, event.target.value)} /><button className="cw-icon-btn" type="button" title="Remove topic" onClick={() => deleteTopic(unitIndex, topicIndex)}><Icon name="x" size={13} /></button></li>)}
+                      <li className="cw-add-topic"><button type="button" onClick={() => addTopic(unitIndex)}>+ Add Topic</button></li>
+                    </ul>}
+                  </div>
+                })}
+                {!units.length && <div className="empty-state">No syllabus yet. Add a unit, or use the AI Syllabus Extractor to import one from a PDF.</div>}
+                <div className="cw-outline-actions"><button className="btn btn-outline sm" type="button" onClick={addUnit}><Icon name="plus" size={14} /> Add Unit</button><button className="btn sm cw-ai" type="button" onClick={() => setAiExtractorOpen(true)}><Icon name="cpu" size={14} /> Import with AI</button></div>
+              </div>}
+            </article>
+          })}
+          {!filteredSubjects.length && <div className="cw-card empty-state">{query ? `No subjects match "${search}".` : 'No subjects in this semester yet. Use Add Subject to create one.'}</div>}
+        </div>
+        <div className="cw-footer"><span><Icon name="check" size={14} /> {lastSavedAt ? `All changes saved · ${timeAgo(lastSavedAt)}` : 'Changes save when you press Save Changes'}</span>{hiddenCount > 0 && <button type="button" onClick={() => setShowAll(true)}>Show {hiddenCount} more {hiddenCount === 1 ? 'subject' : 'subjects'} ↓</button>}</div>
+      </main>
+
+      <aside className="cw-card cw-preview">
+        <div className="cw-card-head"><div><h2>Department Preview</h2><p>Your students' view, in real time.</p></div><span className="chip"><Icon name="phone" size={13} /> Mobile</span></div>
+        <div className="cw-phone">
+          <div className="cw-phone-bar"><span>9:41</span><span className="cw-notch" /><span>●●●</span></div>
+          <div className="cw-phone-app"><Icon name="arrowLeft" size={15} /><div><strong>{departmentName}</strong><small>ExamBuddy · Your learning companion</small></div></div>
+          <div className="cw-phone-sem"><strong>Semester {selectedSemester?.semester_number || 1}</strong><small>{semesterSubjects.length} subjects to explore</small></div>
+          {semesterSubjects.slice(0, 6).map((item) => <div className="cw-phone-subject" key={item.id}><span className="cw-phone-icon"><Icon name="book" size={14} /></span><div><strong>{item.name}</strong><small>{item.code || '—'} · {Number(item.credits) || 0} Credits</small></div>{item.is_active !== false && <span className="chip green">Active</span>}</div>)}
+          {semesterSubjects.length > 6 && <div className="cw-phone-more">View all {semesterSubjects.length} subjects</div>}
+          <div className="cw-phone-tabs"><span><Icon name="home" size={15} />Home</span><span className="active"><Icon name="book" size={15} />Subjects</span><span><Icon name="tag" size={15} />Saved</span><span><Icon name="user" size={15} />Profile</span></div>
+        </div>
+        <div className="cw-preview-foot"><strong>● Live app structure</strong><small>Preview updates as your content changes.</small></div>
+      </aside>
     </div>
     {copyOpen && <div className="modal-backdrop" onClick={() => setCopyOpen(false)}><div className="modal-card" onClick={(event) => event.stopPropagation()}><div className="modal-header"><h3>Copy {subject?.name}</h3><button className="text-button" type="button" onClick={() => setCopyOpen(false)}>Close</button></div><form className="modal-form" onSubmit={copySubject}><p className="modal-hint">Choose another department and semester.</p>{copyDestinations.map((destination, index) => <label className="copy-destination-row" key={destination.department.id}><span><input type="checkbox" checked={destination.selected} onChange={(event) => setCopyDestinations((current) => current.map((item, itemIndex) => itemIndex === index ? { ...item, selected: event.target.checked } : item))} /> {destination.department.name}</span><select value={destination.semesterId} disabled={!destination.selected} onChange={(event) => setCopyDestinations((current) => current.map((item, itemIndex) => itemIndex === index ? { ...item, semesterId: event.target.value } : item))}>{destination.semesters.map((semester) => <option key={semester.id} value={semester.id}>Semester {semester.semester_number}</option>)}</select></label>)}{!copyDestinations.length && <div className="empty-state">No other departments with semesters found.</div>}<div className="modal-actions"><button className="btn" type="button" onClick={() => setCopyOpen(false)}>Cancel</button><button className="btn primary" disabled={editorSaving || !copyDestinations.length}>Copy subject</button></div></form></div></div>}
     {addSubjectOpen && <div className="modal-backdrop" onClick={() => setAddSubjectOpen(false)}><div className="modal-card" onClick={(event) => event.stopPropagation()}><div className="modal-header"><h3>Add subject to Semester {selectedSemester?.semester_number}</h3><button className="text-button" type="button" onClick={() => setAddSubjectOpen(false)}>Close</button></div><form className="modal-form" onSubmit={addSubject}><label>Subject name<input value={newSubject.name} onChange={(event) => setNewSubject({ ...newSubject, name: event.target.value })} required /></label><label>Subject code<input value={newSubject.code} onChange={(event) => setNewSubject({ ...newSubject, code: event.target.value })} required /></label><label>Description<textarea rows="4" value={newSubject.description} onChange={(event) => setNewSubject({ ...newSubject, description: event.target.value })} /></label><div className="modal-actions"><button className="btn" type="button" onClick={() => setAddSubjectOpen(false)}>Cancel</button><button className="btn primary" disabled={editorSaving}>Create subject</button></div></form></div></div>}

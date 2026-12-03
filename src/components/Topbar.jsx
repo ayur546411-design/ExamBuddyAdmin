@@ -1,6 +1,7 @@
 import React from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
+import Icon from './Icon'
 
 export default function Topbar(){
   const navigate = useNavigate()
@@ -17,7 +18,7 @@ export default function Topbar(){
         <div className="page-title">Admin Dashboard</div>
       </div>
       <div className="topbar-right">
-        <button className="btn" onClick={handleLogout}>Logout</button>
+        <button className="btn btn-outline" onClick={handleLogout}><Icon name="logout" size={16} /> Logout</button>
       </div>
     </header>
   )

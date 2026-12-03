@@ -15,6 +15,10 @@ import DepartmentCreatePage from './pages/subjects/DepartmentCreatePage'
 import SubjectEditorPage from './pages/subjects/SubjectEditorPage'
 import SubjectDetailPage from './pages/subjects/SubjectDetailPage'
 import PyqsPage from './pages/documents/PyqsPage'
+import PyqManagerPage from './pages/materials/PyqManagerPage'
+import MaterialManagerPage from './pages/materials/MaterialManagerPage'
+import NoticeBroadcastPage from './pages/notice/NoticeBroadcastPage'
+import CalendarPage from './pages/calendar/CalendarPage'
 import UsersPage from './pages/users/UsersPage'
 import FeedbackPage from './pages/feedback/FeedbackPage'
 import SettingsPage from './pages/settings/SettingsPage'
@@ -54,7 +58,12 @@ export default function App(){
           <Route path="/subjects/editor/:id" element={<SubjectEditorPage />} />
           <Route path="/subjects/:id" element={<SubjectDetailPage />} />
           <Route path="/subjects/legacy" element={<SubjectsPage />} />
-          <Route path="/pyqs" element={<PyqsPage />} />
+          <Route path="/pyqs" element={<PyqManagerPage />} />
+          <Route path="/pyqs/classic" element={<PyqsPage />} />
+          <Route path="/syllabus" element={<MaterialManagerPage key="syllabus" kind="syllabus" />} />
+          <Route path="/notes" element={<MaterialManagerPage key="note" kind="note" />} />
+          <Route path="/announcements" element={<NoticeBroadcastPage />} />
+          <Route path="/calendar" element={<CalendarPage />} />
           <Route path="/users" element={<UsersPage />} />
           <Route path="/feedback" element={<FeedbackPage />} />
           <Route path="/settings" element={<SettingsPage />} />

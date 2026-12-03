@@ -88,22 +88,38 @@ export default function DepartmentWorkspacePage(){
       }
 
       try {
-        const schools = (await api.get('/schools/')).data || []
+        const tolerate = (request) => request.catch((loadError) => {
+          if (loadError?.response?.status === 404 || loadError?.response?.status === 403) return { data: [] }
+          throw loadError
+        })
+        // Semesters and subjects only need the department id, so start them right away.
+        const listsPromise = Promise.all([
+          tolerate(api.get('/semesters/', { params: { department_id: departmentId } })),
+          tolerate(api.get('/subjects/', { params: { department_id: departmentId } })),
+        ])
 
-        const departmentMatches = await Promise.all(
-          schools.map(async (school) => {
-            try {
-              const rows = (await api.get(`/schools/${school.id}/departments`)).data || []
-              const match = rows.find((row) => row.id === departmentId)
-              return match ? { ...match, school } : null
-            } catch (departmentError) {
-              console.warn(`Could not load departments for school ${school.id}`, departmentError)
-              return null
-            }
-          })
-        )
+        async function findInSchool(school){
+          try {
+            const rows = (await api.get(`/schools/${school.id}/departments`)).data || []
+            const match = rows.find((row) => row.id === departmentId)
+            return match ? { ...match, school } : null
+          } catch (departmentError) {
+            console.warn(`Could not load departments for school ${school.id}`, departmentError)
+            return null
+          }
+        }
 
-        const found = departmentMatches.find(Boolean) || null
+        const [schools, [semesterRes, subjectRes]] = await Promise.all([api.get('/schools/').then((res) => res.data || []), listsPromise])
+        const subjects = subjectRes.data || []
+        const grouped = (semesterRes.data || []).sort((a, b) => a.semester_number - b.semester_number).map((semester) => ({ ...semester, subjects: subjects.filter((subject) => subject.semester_id === semester.id) }))
+        // Show semesters and subjects now; the department name follows.
+        setSemesters(grouped)
+        setOpen(Object.fromEntries(grouped.map((semester) => [semester.id, true])))
+        // A subject already names its school, which saves checking every school.
+        const knownSchoolId = (subjectRes.data || []).find((item) => item.school_id)?.school_id
+        const knownSchool = schools.find((school) => school.id === knownSchoolId)
+        let found = knownSchool ? await findInSchool(knownSchool) : null
+        if (!found) found = (await Promise.all(schools.filter((school) => school !== knownSchool).map(findInSchool))).find(Boolean) || null
 
         if (!found) {
           setDepartment(null)
@@ -113,26 +129,8 @@ export default function DepartmentWorkspacePage(){
           return
         }
 
-        const [semesterRes, subjectRes] = await Promise.all([
-          api.get('/semesters/', { params: { department_id: departmentId } }).catch((semesterError) => {
-            if (semesterError?.response?.status === 404 || semesterError?.response?.status === 403) {
-              return { data: [] }
-            }
-            throw semesterError
-          }),
-          api.get('/subjects/', { params: { department_id: departmentId } }).catch((subjectError) => {
-            if (subjectError?.response?.status === 404 || subjectError?.response?.status === 403) {
-              return { data: [] }
-            }
-            throw subjectError
-          })
-        ])
-        const subjects = subjectRes.data || []
-        const grouped = (semesterRes.data || []).sort((a, b) => a.semester_number - b.semester_number).map((semester) => ({ ...semester, subjects: subjects.filter((subject) => subject.semester_id === semester.id) }))
         setDepartment(found)
         if (found) setEditForm({ name: found.name || '', code: found.code || '', description: found.description || '', duration_years: found.duration_years || '', total_semesters: found.total_semesters || '' })
-        setSemesters(grouped)
-        setOpen(Object.fromEntries(grouped.map((semester) => [semester.id, true])))
       } catch (err) {
         console.error('Failed to load department workspace.', err)
         setError(err?.response?.data?.detail || 'Failed to load department workspace.')

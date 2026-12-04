@@ -12,6 +12,7 @@ const MAX_LIVE = 5
 const IMAGE_ACCEPT = 'image/png,image/jpeg,image/webp'
 const IMAGE_MAX_MB = 2
 const DEFAULT_COLOR = '#2563EB'
+const TAG_PRESETS = ['Important', 'Live', 'Event', 'Info']
 
 const STATUS = {
   live: { label: 'Live', chip: 'green' },
@@ -141,7 +142,7 @@ export default function HomeBannersPage(){
     setRemoveImage(false)
   }
 
-  async function save(e){
+  async function save(e, publish = true){
     e.preventDefault()
     setError(''); setNotice('')
     if(!shownImage && !form.title.trim()){ setError('Add a banner image or a title.'); return }
@@ -154,7 +155,7 @@ export default function HomeBannersPage(){
     fd.append('link_value', form.link_type === 'none' ? '' : form.link_value.trim())
     fd.append('starts_at', form.starts_at ? new Date(form.starts_at).toISOString() : '')
     fd.append('ends_at', form.ends_at ? new Date(form.ends_at).toISOString() : '')
-    fd.append('is_active', form.is_active ? 'true' : 'false')
+    fd.append('is_active', publish ? 'true' : 'false')
     if(image) fd.append('image', image)
     if(form.id && removeImage && !image) fd.append('remove_image', 'true')
 
@@ -162,7 +163,7 @@ export default function HomeBannersPage(){
     try{
       if(form.id) await updateBanner(form.id, fd)
       else await createBanner(fd)
-      setNotice(form.id ? 'Banner updated. The app shows the change on its next refresh.' : 'Banner added to the app Home slider.')
+      setNotice(!publish ? 'Saved as a draft. Students won\'t see it until you publish it.' : form.id ? 'Banner published. The app shows the change on its next refresh.' : 'Banner published to the app Home slider.')
       reset()
       await load()
     }catch(err){
@@ -262,7 +263,7 @@ export default function HomeBannersPage(){
           <p className="muted" style={{ fontSize: '.74rem', display: 'flex', gap: 6 }}><Icon name="info" size={14} /> Up to {MAX_LIVE} banners can be live at once. Turn one off to make room.</p>
         </section>
 
-        <form className="card dept-form bn-form" onSubmit={save}>
+        <form className="card dept-form bn-form" onSubmit={(e) => save(e, true)}>
           <div className="dept-form-head"><div><h2>{form.id ? 'Edit Banner' : 'Add Banner'}</h2><p>Image, text and where it leads in the app.</p></div>{form.id && <button type="button" className="icon-btn" onClick={reset} aria-label="Cancel edit"><Icon name="x" size={15} /></button>}</div>
           <div className="dept-form-body">
             {error && <div className="error">{error}</div>}
@@ -277,13 +278,13 @@ export default function HomeBannersPage(){
 
             <label className="field">Title<input value={form.title} onChange={set('title')} placeholder="e.g., Mid-sem exams start 22 Dec" maxLength={120} /></label>
             <label className="field">Subtitle<input value={form.subtitle} onChange={set('subtitle')} placeholder="One short line under the title" maxLength={200} /></label>
-            <div className="two-col">
-              <label className="field">Tag<input value={form.tag} onChange={set('tag')} placeholder="e.g., Important" maxLength={30} /></label>
-              <label className="field">Background colour
-                <span className="bn-color"><input type="color" value={form.bg_color || DEFAULT_COLOR} onChange={(e) => setForm((f) => ({ ...f, bg_color: e.target.value.toUpperCase() }))} aria-label="Background colour" /><code>{form.bg_color}</code></span>
-              </label>
+            <div className="field">Tag
+              <input value={form.tag} onChange={set('tag')} placeholder="e.g., Important" maxLength={30} aria-label="Tag" />
+              <div className="filter-chips">{TAG_PRESETS.map((t) => <button type="button" key={t} className={`chip ${form.tag === t ? 'blue on' : 'gray'}`} onClick={() => setForm((f) => ({ ...f, tag: f.tag === t ? '' : t }))}>{t}</button>)}</div>
             </div>
-
+            <label className="field">Background colour
+              <span className="bn-color"><input type="color" value={form.bg_color || DEFAULT_COLOR} onChange={(e) => setForm((f) => ({ ...f, bg_color: e.target.value.toUpperCase() }))} aria-label="Background colour" /><code>{form.bg_color}</code></span>
+            </label>
             <label className="field">When a student taps it, open
               <select value={form.link_type} onChange={set('link_type')}>{Object.entries(LINKS).map(([k, l]) => <option key={k} value={k}>{l.label}</option>)}</select>
             </label>
@@ -312,9 +313,8 @@ export default function HomeBannersPage(){
               <label className="field">Show from <small>Empty means now</small><input type="datetime-local" value={form.starts_at} onChange={set('starts_at')} /></label>
               <label className="field">Show until <small>Empty means no end</small><input type="datetime-local" value={form.ends_at} onChange={set('ends_at')} /></label>
             </div>
-            <label className="bn-switch"><input type="checkbox" checked={form.is_active} onChange={set('is_active')} /> Show this banner in the app</label>
           </div>
-          <div className="dept-form-foot"><button type="button" className="btn btn-outline" onClick={reset}>Cancel</button><button className="btn primary" disabled={saving}><Icon name="check" size={15} /> {saving ? 'Saving...' : form.id ? 'Save Changes' : 'Save Banner'}</button></div>
+          <div className="dept-form-foot"><button type="button" className="btn btn-outline" onClick={reset}>Cancel</button><button type="button" className="btn btn-outline" disabled={saving} onClick={(e) => save(e, false)}>Save draft</button><button className="btn primary" disabled={saving}><Icon name="send" size={15} /> {saving ? 'Saving...' : 'Publish now'}</button></div>
         </form>
       </div>
     </div>

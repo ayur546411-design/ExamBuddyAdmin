@@ -709,7 +709,6 @@ a.text-button{ text-decoration:none }
 .bn-slide{ position:relative; overflow:hidden; aspect-ratio:16 / 9; border-radius:14px; background:var(--bn-bg, var(--eb-primary)); color:#fff }
 .bn-slide img{ position:absolute; inset:0; width:100%; height:100%; object-fit:cover }
 .bn-slide-text{ position:absolute; inset:0; display:flex; flex-direction:column; justify-content:flex-end; gap:3px; padding:14px 16px }
-.bn-slide-text.over-image{ background:linear-gradient(to top, rgba(2,6,23,.62), rgba(2,6,23,0) 70%) }
 .bn-slide-text strong{ font-size:1rem; line-height:1.25 }
 .bn-slide-text small{ font-size:.74rem; opacity:.9 }
 .bn-slide-tag{ align-self:flex-start; margin-bottom:auto; padding:2px 8px; border-radius:999px; background:rgba(255,255,255,.22); font-size:.64rem; font-weight:700; text-transform:uppercase; letter-spacing:.04em }

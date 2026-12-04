@@ -51,8 +51,9 @@ function BannerPreview({ form, imageSrc }){
     <div className="bn-preview" aria-label="Preview in the app">
       <div className="bn-slide" style={{ '--bn-bg': form.bg_color || DEFAULT_COLOR }}>
         {imageSrc && <img src={imageSrc} alt="" />}
-        {(form.tag || form.title || form.subtitle || form.cta_label) && (
-          <div className={`bn-slide-text${imageSrc ? ' over-image' : ''}`}>
+        {/* The app draws text only on banners without an image; an image banner shows the image alone. */}
+        {!imageSrc && (form.tag || form.title || form.subtitle || form.cta_label) && (
+          <div className="bn-slide-text">
             {form.tag && <span className="bn-slide-tag">{form.tag}</span>}
             {form.title && <strong>{form.title}</strong>}
             {form.subtitle && <small>{form.subtitle}</small>}
@@ -271,12 +272,12 @@ export default function HomeBannersPage(){
 
             <BannerPreview form={form} imageSrc={shownImage} />
 
-            <div className="field">Banner image <small>Best at 1600 × 900 (16:9). If the image has its own text, leave Title empty. JPG, PNG or WebP up to {IMAGE_MAX_MB} MB.</small>
+            <div className="field">Banner image <small>Best at 1600 × 900 (16:9). The app shows an image banner as the image alone, so put any text in the image. JPG, PNG or WebP up to {IMAGE_MAX_MB} MB.</small>
               <DropZone label={shownImage ? 'Replace image' : 'Upload banner image'} hint={`Drop an image or browse · up to ${IMAGE_MAX_MB} MB`} accept={IMAGE_ACCEPT} maxMb={IMAGE_MAX_MB} onFiles={pickImage} busy={saving} />
               {shownImage && <button type="button" className="field-hint link" style={{ float: 'none', justifySelf: 'start' }} onClick={() => { setImage(null); setImagePreview(''); setRemoveImage(true) }}>Remove image</button>}
             </div>
 
-            <label className="field">Title<input value={form.title} onChange={set('title')} placeholder="e.g., Mid-sem exams start 22 Dec" maxLength={120} /></label>
+            <label className="field">Title <small>{shownImage ? 'Only shown here in the admin list. The app shows just the image.' : 'Shown on the banner in the app.'}</small><input value={form.title} onChange={set('title')} placeholder="e.g., Mid-sem exams start 22 Dec" maxLength={120} /></label>
             <label className="field">Subtitle<input value={form.subtitle} onChange={set('subtitle')} placeholder="One short line under the title" maxLength={200} /></label>
             <div className="field">Tag
               <input value={form.tag} onChange={set('tag')} placeholder="e.g., Important" maxLength={30} aria-label="Tag" />

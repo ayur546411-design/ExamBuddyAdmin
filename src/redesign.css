@@ -120,7 +120,8 @@ body{ background:var(--eb-bg); color:var(--eb-text); font-family:Inter, ui-sans-
 
 /* Tables */
 .table-card{ padding:0; overflow:hidden }
-.table-wrap{ overflow-x:auto }
+.table-wrap{ overflow-x:auto; overflow-y:hidden; scrollbar-width:none }
+.dr-tabs::-webkit-scrollbar{ display:none }
 .table{ width:100%; min-width:760px; border-collapse:separate; border-spacing:0; background:#fff; font-size:.85rem }
 .table th{ padding:12px 16px; background:#fbfcfe; color:var(--eb-text-2); font-size:.7rem; font-weight:700; letter-spacing:.04em; text-transform:uppercase; text-align:left; border-bottom:1px solid var(--eb-border) }
 .table td{ padding:14px 16px; border-bottom:1px solid #f0f3f8; vertical-align:middle; color:var(--eb-text) }
@@ -557,7 +558,7 @@ a.text-button{ text-decoration:none }
 .se-tools .cw-search{ min-height:40px; flex:none }
 
 /* ---------- Document review (dr-) ---------- */
-.dr-page{ max-width:1320px }
+.dr-page{ max-width:none; width:100% }
 .dr-page.has-bar{ padding-bottom:96px }
 .dr-loading{ padding:28px; color:var(--eb-text-2) }
 .dr-muted{ color:var(--eb-muted); font-size:.78rem }
@@ -594,10 +595,11 @@ a.text-button{ text-decoration:none }
 .dr-banner strong{ display:block; font-size:.9rem; color:#78350f }
 .dr-banner p{ margin:2px 0 0; font-size:.82rem }
 .dr-banner-actions{ display:flex; gap:8px; flex:none }
-.dr-layout{ display:grid; grid-template-columns:minmax(0,1fr) 380px; gap:18px; align-items:start }
+.dr-layout{ display:grid; grid-template-columns:minmax(0,1fr) 400px; gap:18px; align-items:start }
 .dr-main, .dr-side{ display:flex; flex-direction:column; gap:14px; min-width:0 }
 .dr-side{ position:sticky; top:72px }
-.dr-tabs{ display:flex; gap:4px; border-bottom:1px solid var(--eb-border); overflow-x:auto }
+.dr-tabs{ display:flex; gap:4px; border-bottom:1px solid var(--eb-border); overflow-x:auto; overflow-y:hidden; scrollbar-width:none }
+.dr-tabs::-webkit-scrollbar{ display:none }
 .dr-tabs button{ padding:10px 14px; border:0; background:none; font-size:.86rem; font-weight:600; color:var(--eb-text-2); cursor:pointer; border-bottom:2px solid transparent; margin-bottom:-1px; white-space:nowrap }
 .dr-tabs button:hover{ color:var(--eb-text) }
 .dr-tabs button.active{ color:var(--eb-primary); border-bottom-color:var(--eb-primary) }
@@ -642,7 +644,8 @@ a.text-button{ text-decoration:none }
 .dr-empty{ display:flex; flex-direction:column; align-items:center; gap:6px; text-align:center; padding:28px 12px; color:var(--eb-muted); border:1px dashed var(--eb-border-strong); border-radius:10px }
 .dr-empty strong{ color:var(--eb-text) }
 .dr-empty p{ margin:0; font-size:.82rem }
-.dr-table-wrap{ overflow-x:auto }
+.dr-table-wrap{ overflow-x:auto; overflow-y:hidden; scrollbar-width:none }
+.dr-tabs::-webkit-scrollbar{ display:none }
 .dr-table input{ width:100%; box-sizing:border-box; border:1px solid var(--eb-border); border-radius:6px; padding:6px 8px; font:inherit; font-size:.84rem }
 .dr-other{ display:flex; flex-direction:column; gap:10px; font-size:.84rem }
 .dr-other strong{ display:block; font-size:.78rem; color:var(--eb-text-2); margin-bottom:2px }

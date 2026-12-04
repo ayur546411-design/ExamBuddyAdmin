@@ -270,7 +270,7 @@ export default function HomeBannersPage(){
 
             <BannerPreview form={form} imageSrc={shownImage} />
 
-            <div className="field">Banner image <small>Wide image, about 1200 × 500. JPG, PNG or WebP up to {IMAGE_MAX_MB} MB.</small>
+            <div className="field">Banner image <small>Best at 1600 × 900 (16:9). If the image has its own text, leave Title empty. JPG, PNG or WebP up to {IMAGE_MAX_MB} MB.</small>
               <DropZone label={shownImage ? 'Replace image' : 'Upload banner image'} hint={`Drop an image or browse · up to ${IMAGE_MAX_MB} MB`} accept={IMAGE_ACCEPT} maxMb={IMAGE_MAX_MB} onFiles={pickImage} busy={saving} />
               {shownImage && <button type="button" className="field-hint link" style={{ float: 'none', justifySelf: 'start' }} onClick={() => { setImage(null); setImagePreview(''); setRemoveImage(true) }}>Remove image</button>}
             </div>

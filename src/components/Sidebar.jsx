@@ -14,6 +14,7 @@ const links = [
   { to: '/calendar', label: 'Calendar', icon: 'calendar' },
   { to: '/banners', label: 'Home Banners', icon: 'image' },
   { to: '/users', label: 'Users', icon: 'users' },
+  { to: '/requests', label: 'Requests', icon: 'inbox' },
   { to: '/feedback', label: 'Feedback', icon: 'feedback' },
   { to: '/settings', label: 'Settings', icon: 'settings' },
 ]

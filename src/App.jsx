@@ -22,6 +22,7 @@ import HomeBannersPage from './pages/banners/HomeBannersPage'
 import CalendarPage from './pages/calendar/CalendarPage'
 import UsersPage from './pages/users/UsersPage'
 import FeedbackPage from './pages/feedback/FeedbackPage'
+import ContentRequestsPage from './pages/requests/ContentRequestsPage'
 import SettingsPage from './pages/settings/SettingsPage'
 import MainLayout from './layouts/MainLayout'
 import { AuthProvider, useAuth } from './context/AuthContext'
@@ -68,6 +69,7 @@ export default function App(){
           <Route path="/calendar" element={<CalendarPage />} />
           <Route path="/users" element={<UsersPage />} />
           <Route path="/feedback" element={<FeedbackPage />} />
+          <Route path="/requests" element={<ContentRequestsPage />} />
           <Route path="/settings" element={<SettingsPage />} />
         </Route>
         <Route path="/" element={<Navigate to="/dashboard" replace />} />

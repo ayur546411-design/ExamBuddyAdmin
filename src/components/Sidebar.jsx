@@ -12,6 +12,7 @@ const links = [
   { to: '/subjects/departments/new', label: 'Name Department', icon: 'building' },
   { to: '/pyqs', label: 'PYQ Manager', icon: 'folder' },
   { to: '/calendar', label: 'Calendar', icon: 'calendar' },
+  { to: '/exam-timetable', label: 'Exam Timetable', icon: 'clock' },
   { to: '/banners', label: 'Home Banners', icon: 'image' },
   { to: '/users', label: 'Users', icon: 'users' },
   { to: '/requests', label: 'Requests', icon: 'inbox' },

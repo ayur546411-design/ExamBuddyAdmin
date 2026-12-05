@@ -20,6 +20,7 @@ import MaterialManagerPage from './pages/materials/MaterialManagerPage'
 import NoticeBroadcastPage from './pages/notice/NoticeBroadcastPage'
 import HomeBannersPage from './pages/banners/HomeBannersPage'
 import CalendarPage from './pages/calendar/CalendarPage'
+import ExamTimetablePage from './pages/examTimetable/ExamTimetablePage'
 import UsersPage from './pages/users/UsersPage'
 import FeedbackPage from './pages/feedback/FeedbackPage'
 import ContentRequestsPage from './pages/requests/ContentRequestsPage'
@@ -67,6 +68,7 @@ export default function App(){
           <Route path="/announcements" element={<NoticeBroadcastPage />} />
           <Route path="/banners" element={<HomeBannersPage />} />
           <Route path="/calendar" element={<CalendarPage />} />
+          <Route path="/exam-timetable" element={<ExamTimetablePage />} />
           <Route path="/users" element={<UsersPage />} />
           <Route path="/feedback" element={<FeedbackPage />} />
           <Route path="/requests" element={<ContentRequestsPage />} />

@@ -13,6 +13,7 @@ const links = [
   { to: '/pyqs', label: 'PYQ Manager', icon: 'folder' },
   { to: '/calendar', label: 'Calendar', icon: 'calendar' },
   { to: '/exam-timetable', label: 'Exam Timetable', icon: 'clock' },
+  { to: '/elective-hub', label: 'Elective Hub', icon: 'layers' },
   { to: '/banners', label: 'Home Banners', icon: 'image' },
   { to: '/users', label: 'Users', icon: 'users' },
   { to: '/requests', label: 'Requests', icon: 'inbox' },
